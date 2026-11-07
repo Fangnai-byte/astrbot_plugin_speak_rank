@@ -19,6 +19,7 @@ from astrbot.api import logger
 from astrbot.api.event import filter, AstrMessageEvent
 from astrbot.api.event.filter import EventMessageType
 from astrbot.api.star import Context, Star
+from astrbot.core.star.star_tools import StarTools
 
 try:  # 兼容包/非包两种加载方式
     from .rank_core import (SpeakRankStore, build_rank_text, is_trigger,
@@ -33,7 +34,17 @@ class SpeakRankPlugin(Star):
         super().__init__(context)
         self.config = config or {}
         self.plugin_dir = os.path.dirname(os.path.abspath(__file__))
-        self.store = SpeakRankStore(self.plugin_dir)
+        # 持久化数据放 data/plugin_data/<plugin>/：插件目录会被更新/重装覆盖，
+        # 放里面等于把数据丢给运气。
+        try:
+            data_dir = str(StarTools.get_data_dir("astrbot_plugin_speak_rank"))
+        except Exception:
+            data_dir = os.path.join(
+                os.path.dirname(self.plugin_dir), "..", "plugin_data",
+                "astrbot_plugin_speak_rank")
+        self.store = SpeakRankStore(data_dir, legacy_dir=self.plugin_dir)
+        if getattr(self.store, "migrated_from", ""):
+            logger.info(f"[SpeakRank] 已从旧位置迁移数据库: {self.store.migrated_from}")
         logger.info(f"[SpeakRank] 数据文件: {self.store.db_path}")
 
     # ---------------- 工具 ----------------

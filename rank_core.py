@@ -13,21 +13,40 @@
 """
 import os
 import re
+import shutil
 import sqlite3
 import threading
 import time
 from datetime import date, timedelta
 
-DB_REL_PATH = os.path.join("data", "speak_rank.db")
+DB_FILE_NAME = "speak_rank.db"
+# 老版本把库放在插件目录的 data/ 下；新版本统一进 data/plugin_data/<plugin>/
+LEGACY_DB_REL_PATH = os.path.join("data", "speak_rank.db")
 MAX_NAME_LEN = 32
 
 
 class SpeakRankStore:
     """发言计数存储。所有方法线程安全（锁 + 每操作独立连接）。"""
 
-    def __init__(self, plugin_dir: str):
-        self.db_path = os.path.join(plugin_dir, DB_REL_PATH)
+    def __init__(self, data_dir: str, legacy_dir: str = ""):
+        """data_dir 是 data/plugin_data/<plugin>；legacy_dir 是老的插件目录。
+
+        老库存在而新库不存在时复制过来，老文件留着当备份。
+        """
+        self.db_path = os.path.join(data_dir, DB_FILE_NAME)
         os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+        if legacy_dir and not os.path.exists(self.db_path):
+            legacy = os.path.join(legacy_dir, LEGACY_DB_REL_PATH)
+            if os.path.exists(legacy):
+                try:
+                    shutil.copy2(legacy, self.db_path)
+                    self.migrated_from = legacy
+                except OSError:
+                    self.migrated_from = ""
+            else:
+                self.migrated_from = ""
+        else:
+            self.migrated_from = ""
         self._lock = threading.Lock()
         with self._lock:
             with self._connect() as conn:

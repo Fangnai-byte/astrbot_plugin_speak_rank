@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.2] - 2026-11-07
+
+### 变更：数据库搬到 data/plugin_data/
+- 审核要求持久化数据必须落在 `data/plugin_data/<plugin_name>/`。
+  之前库在插件目录的 `data/speak_rank.db`，插件更新或重装就跟着目录一起没。
+- 现在默认写到 `data/plugin_data/astrbot_plugin_speak_rank/speak_rank.db`。
+- 升级不用手动搬：启动时发现新位置没有库、旧位置有，就复制一份过去，旧文件留着当备份。
+
 ## [1.2.1] - 2026-10-19
 
 ### Added

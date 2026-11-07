@@ -49,7 +49,7 @@
 
 ## 数据
 
-SQLite 数据库保存在插件目录 `data/speak_rank.db`，删除即清空历史。榜单按自然日（本地时区）聚合，启用插件当日起开始累计，更早的日期无数据。
+SQLite 数据库保存在 `data/plugin_data/astrbot_plugin_speak_rank/speak_rank.db`，删除即清空历史。旧版本的库在插件目录 `data/speak_rank.db`，升级后会自动复制到新位置，旧文件保留不删。榜单按自然日（本地时区）聚合，启用插件当日起开始累计，更早的日期无数据。
 
 ## 配置
 
