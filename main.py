@@ -13,6 +13,7 @@ Speak Rank (群发言榜) - AstrBot 插件
   不会触发查询，避免自我循环
 """
 import os
+import time
 from datetime import date
 
 from astrbot.api import logger
@@ -54,6 +55,8 @@ class SpeakRankPlugin(Star):
         except (TypeError, ValueError):
             return 10
 
+    _bot_sent_at: dict = {}
+
     def _include_bot(self) -> bool:
         return bool(self.config.get("include_bot", True))
 
@@ -75,6 +78,41 @@ class SpeakRankPlugin(Star):
         """机器人自身发言在榜上的显示名（框架落库昵称为 bot）。"""
         name = self.config.get("bot_display_name", "") or ""
         return str(name).strip() or "绫地宁宁"
+
+    # ---------------- 机器人自己的发言 ----------------
+    @filter.on_decorating_result(priority=-10)
+    async def _record_bot_reply(self, event: AstrMessageEvent):
+        """把机器人发出去的群消息也计进榜单。
+
+        ★ 2026-12-09：原来只靠「自己的消息被平台回灌成事件」来计数，可 self_msg_guard
+        会把这类事件直接拦掉（那本来就是它的活），于是 include_bot 开着也永远统计不到。
+        改在发送前这一步计，谁拦事件都不影响。
+        """
+        if not self._include_bot():
+            return
+        try:
+            group_id = str(event.get_group_id() or "")
+            if not group_id:
+                return                      # 只统计群聊
+            result = event.get_result()
+            text = (result.get_plain_text() if result else "") or ""
+            if not text.strip():
+                return                      # 纯图片/表情不计数
+            self_id = str(event.get_self_id() or "")
+            if not self_id:
+                return
+            # 回灌事件 + 发送钩子可能同时到，短时间去重
+            key = (group_id, text.strip()[:40])
+            now = time.time()
+            last = self._bot_sent_at.get(key, 0.0)
+            if now - last < 5:
+                return
+            self._bot_sent_at[key] = now
+            if len(self._bot_sent_at) > 256:
+                self._bot_sent_at.clear()
+            self.store.record(group_id, self_id, self._bot_display_name())
+        except Exception as e:
+            logger.debug(f"[SpeakRank] 机器人发言计数失败: {e}")
 
     # ---------------- 群消息监听 ----------------
     @filter.event_message_type(EventMessageType.GROUP_MESSAGE)
